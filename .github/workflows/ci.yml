@@ -13,8 +13,18 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements-inference.txt
       - run: python verify_backtest.py
       - run: python synth_data.py
       - run: python backtest.py
       - run: python verify_outputs.py
+      - run: python uncertainty.py
+      - run: python verify_uncertainty.py
+      - run: python verify_calendar.py
+      - name: Check exchange sessions end to end
+        run: |
+          python synth_data.py --calendar XHKG
+          python backtest.py
+          python verify_outputs.py
+          python uncertainty.py
+          python verify_uncertainty.py

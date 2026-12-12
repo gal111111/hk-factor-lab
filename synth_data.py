@@ -1,5 +1,6 @@
-"""Generate a deterministic synthetic panel. No third-party source is required."""
+"""Generate a deterministic synthetic panel without downloading market data."""
 
+import argparse
 import json
 
 import numpy as np
@@ -10,10 +11,24 @@ from backtest import DATA, ETF
 SECTORS = ("Finance", "Utilities", "Properties", "Industry")
 
 
-def main():
+def fixture_dates(calendar):
+    """Return local trading dates, including shortened Hong Kong sessions."""
+    start, end = "2018-11-01", "2025-12-31"
+    if calendar == "weekdays":
+        return pd.bdate_range(start, end)
+    if calendar != "XHKG":
+        raise ValueError(f"Unsupported calendar: {calendar}")
+
+    import exchange_calendars as xcals
+
+    # Pin the calendar range so the fixture does not depend on today's date.
+    return xcals.get_calendar("XHKG", start=start, end=end).sessions
+
+
+def main(calendar="weekdays"):
     rng = np.random.default_rng(20261206)
-    dates = pd.bdate_range("2018-11-01", "2025-12-31")
-    # Weekdays are sufficient for the fixture. No exchange calendar is implied.
+    dates = fixture_dates(calendar)
+    # The daily feed stores session labels at Hong Kong midnight.
     timestamp = dates.tz_localize("Asia/Hong_Kong").to_numpy(dtype="datetime64[s]")
     timestamp = timestamp.astype(int).tolist()
     market = rng.normal(0.00015, 0.009, len(dates))
@@ -50,4 +65,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--calendar", choices=("weekdays", "XHKG"), default="weekdays",
+        help="Use the original weekday fixture (default) or Hong Kong exchange sessions.",
+    )
+    main(parser.parse_args().calendar)
